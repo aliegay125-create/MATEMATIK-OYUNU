@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>7B MATEMATİK OYUNU</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Fredoka', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+        }
+
+        .road-pattern {
+            background-image: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 40px,
+                rgba(255,255,255,0.1) 40px,
+                rgba(255,255,255,0.1) 80px
+            );
+            background-size: 10px 100%;
+            background-position: center;
+            background-repeat: no-repeat;
+            width: 10px;
+            height: 100%;
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1;
+        }
+
+        .car-move {
+            transition: bottom 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 30;
+        }
+
+        .shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(-50%) rotate(-90deg); }
+            25% { transform: translateX(-55%) rotate(-90deg); }
+            75% { transform: translateX(-45%) rotate(-90deg); }
+        }
+
+        .finish-line {
+            background: repeating-linear-gradient(45deg, #000, #000 15px, #fff 15px, #fff 30px);
+            height: 50px;
+            width: 100%;
+            position: absolute;
+            top: 40px;
+            z-index: 10;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            animation: explode 0.8s ease-out forwards;
+            z-index: 100;
+        }
+        @keyframes explode {
+            0% { transform: scale(0); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white h-screen w-screen flex flex-col">
+
+    <div id="overlay-effects" class="pointer-events-none fixed inset-0 z-[200] flex items-center justify-center"></div>
+
+    <!-- GİRİŞ EKRANI -->
+    <div id="setup-screen" class="absolute inset-0 z-[150] bg-indigo-950 flex flex-col items-center justify-center p-2 transition-opacity duration-500">
+        <div class="flex items-center gap-4 mb-2 md:mb-4 scale-75 md:scale-100">
+            <i class="fas fa-flag-checkered text-white text-5xl md:text-6xl animate-pulse"></i>
+            <h1 class="text-4xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-300 to-orange-600 italic">7B MATEMATİK OYUNU</h1>
+        </div>
+        <p class="text-sm md:text-lg text-blue-300 mb-4 md:mb-6 font-semibold tracking-widest uppercase">Matematik Pistinde Hız Zamanı!</p>
+        
+        <div class="flex flex-col md:flex-row gap-4 w-full max-w-4xl items-stretch px-4">
+            <div class="flex-1 bg-white/5 backdrop-blur-xl p-4 md:p-6 rounded-3xl border border-white/10 shadow-xl">
+                <h3 class="text-red-500 font-bold mb-2 uppercase text-center text-sm">1. Sürücü</h3>
+                <input type="text" id="p1-name-input" placeholder="İsim Girin" class="w-full bg-black/40 text-white p-2 md:p-3 rounded-xl text-lg focus:ring-2 focus:ring-red-500 mb-4 text-center outline-none" maxlength="10">
+                <div class="flex justify-center gap-2 mb-4" id="p1-color-picker"></div>
+                <div class="flex justify-center"><i id="p1-preview-icon" class="fas fa-car-side text-5xl md:text-6xl text-red-500"></i></div>
+            </div>
+
+            <div class="flex items-center justify-center"><span class="text-3xl font-black text-white/20 italic">VS</span></div>
+
+            <div class="flex-1 bg-white/5 backdrop-blur-xl p-4 md:p-6 rounded-3xl border border-white/10 shadow-xl text-right">
+                <h3 class="text-blue-500 font-bold mb-2 uppercase text-center text-sm">2. Sürücü</h3>
+                <input type="text" id="p2-name-input" placeholder="İsim Girin" class="w-full bg-black/40 text-white p-2 md:p-3 rounded-xl text-lg focus:ring-2 focus:ring-blue-500 mb-4 text-center outline-none" maxlength="10">
+                <div class="flex justify-center gap-2 mb-4" id="p2-color-picker"></div>
+                <div class="flex justify-center"><i id="p2-preview-icon" class="fas fa-car-side text-5xl md:text-6xl text-blue-500 transform scale-x-[-1]"></i></div>
+            </div>
+        </div>
+
+        <div class="mt-6 md:mt-8 flex flex-col md:flex-row gap-4 w-full md:w-auto px-4">
+            <button onclick="showModeSelection()" class="group bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black py-3 px-8 md:py-4 md:px-12 rounded-2xl text-xl md:text-2xl shadow-[0_6px_0_rgb(5,150,105)] active:shadow-none active:translate-y-1 transition-all w-full md:w-auto flex items-center justify-center gap-2">
+                GAZA BAS <i class="fas fa-tachometer-alt"></i>
+            </button>
+            <button onclick="openLeaderboard()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-6 md:py-4 md:px-8 rounded-2xl text-lg md:text-xl border-b-4 border-slate-900 active:border-b-0 active:translate-y-1 transition-all w-full md:w-auto flex items-center justify-center gap-2">
+                <i class="fas fa-crown text-yellow-400"></i> EN İYİ 7
+            </button>
+        </div>
+        
+        <!-- Alt İmza -->
+        <p class="mt-8 text-white/40 text-[10px] md:text-xs font-medium tracking-wider">
+            By Ali Egetullah67mangohardalcharliekirky
+        </p>
+        
+        <p id="auth-status" class="mt-2 text-white/20 text-[9px] font-mono uppercase">Sistem Hazırlanıyor...</p>
+    </div>
+
+    <!-- MOD SEÇİMİ -->
+    <div id="mode-modal" class="hidden fixed inset-0 z-[160] bg-black/95 backdrop-blur-2xl flex flex-col items-center justify-center p-8">
+        <h2 class="text-4xl md:text-5xl font-black text-white mb-10 italic text-center">YARIŞ TÜRÜNÜ SEÇ</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-3xl">
+            <button onclick="startGame('oran')" class="group bg-blue-600 hover:bg-blue-500 p-8 rounded-[2rem] border-b-[8px] border-blue-900 flex flex-col items-center gap-4 transition-all">
+                <i class="fas fa-divide text-4xl"></i>
+                <span class="text-3xl font-black">ORAN</span>
+            </button>
+            <button onclick="startGame('orantı')" class="group bg-purple-600 hover:bg-purple-500 p-8 rounded-[2rem] border-b-[8px] border-purple-900 flex flex-col items-center gap-4 transition-all">
+                <i class="fas fa-balance-scale text-4xl"></i>
+                <span class="text-3xl font-black">ORANTI</span>
+            </button>
+        </div>
+        <button onclick="backToSetup()" class="mt-8 text-white/50 underline">Vazgeç</button>
+    </div>
+
+    <!-- LİDERLİK TABLOSU -->
+    <div id="leaderboard-modal" class="hidden fixed inset-0 z-[170] bg-black/90 backdrop-blur-xl flex items-center justify-center p-4">
+        <div class="bg-slate-800 w-full max-w-xl rounded-3xl border border-white/10 shadow-2xl flex flex-col max-h-[80vh]">
+            <div class="p-6 border-b border-white/10 flex justify-between items-center bg-slate-900/50 rounded-t-3xl">
+                <h2 class="text-2xl font-black text-yellow-400 italic">TOP 7 ŞAMPİYON</h2>
+                <button onclick="closeLeaderboard()" class="text-white/50 hover:text-white text-2xl"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="leaderboard-content" class="p-6 overflow-y-auto flex-1 space-y-2">
+                <div class="text-center text-white/30">Yükleniyor...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OYUN ALANI -->
+    <div id="game-area" class="hidden flex-1 flex flex-col relative h-full bg-slate-800">
+        <div class="h-20 bg-slate-900/90 flex items-center justify-between px-6 border-b-4 border-black/40 z-[100]">
+            <div class="flex items-center gap-3">
+                <div id="p1-score-display" class="text-3xl font-black text-red-500">0</div>
+                <div class="text-xs font-bold uppercase truncate max-w-[60px]" id="p1-label-name">P1</div>
+            </div>
+            <div class="bg-black/60 px-4 py-1 rounded-xl border border-yellow-500/50">
+                <span class="text-2xl font-black font-mono text-yellow-400" id="timer-display">02:00</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-xs font-bold uppercase truncate max-w-[60px] text-right" id="p2-label-name">P2</div>
+                <div id="p2-score-display" class="text-3xl font-black text-blue-500">0</div>
+            </div>
+        </div>
+
+        <div class="relative flex-grow bg-[#1a1a1a] overflow-hidden">
+            <div class="road-pattern"></div>
+            <div class="finish-line"></div>
+            <div class="w-1/2 absolute left-0 top-0 bottom-0 border-r-2 border-dashed border-white/5">
+                <div id="p1-feedback" class="absolute top-1/3 left-1/2 -translate-x-1/2 text-7xl font-black opacity-0 z-[100] transition-opacity"></div>
+                <div id="car-p1" class="absolute left-1/2 transform -translate-x-1/2 text-6xl car-move" style="bottom: 20px;">
+                    <i class="fas fa-car-side transform -rotate-90"></i>
+                </div>
+            </div>
+            <div class="w-1/2 absolute right-0 top-0 bottom-0">
+                <div id="p2-feedback" class="absolute top-1/3 left-1/2 -translate-x-1/2 text-7xl font-black opacity-0 z-[100] transition-opacity"></div>
+                <div id="car-p2" class="absolute left-1/2 transform -translate-x-1/2 text-6xl car-move" style="bottom: 20px;">
+                    <i class="fas fa-car-side transform -rotate-90"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="h-[240px] bg-slate-900 flex border-t-8 border-black/50 z-[120]">
+            <div class="w-1/2 p-2 border-r-2 border-black/20 flex flex-col">
+                <div class="bg-red-500/10 rounded-xl p-3 mb-2 flex-1 flex items-center justify-center text-center">
+                    <p id="p1-question" class="text-sm md:text-lg font-bold">...</p>
+                </div>
+                <div id="p1-options" class="grid grid-cols-2 gap-2"></div>
+            </div>
+            <div class="w-1/2 p-2 flex flex-col">
+                <div class="bg-blue-500/10 rounded-xl p-3 mb-2 flex-1 flex items-center justify-center text-center">
+                    <p id="p2-question" class="text-sm md:text-lg font-bold">...</p>
+                </div>
+                <div id="p2-options" class="grid grid-cols-2 gap-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OYUN SONU -->
+    <div id="game-over-screen" class="hidden absolute inset-0 z-[200] bg-slate-950 flex flex-col items-center justify-center p-6 text-center">
+        <h2 class="text-5xl md:text-7xl font-black text-white mb-8" id="winner-text">OYUN BİTTİ</h2>
+        <div id="winner-podium" class="mb-12">
+             <div class="flex flex-col items-center">
+                <i class="fas fa-trophy text-yellow-400 text-6xl mb-4 animate-bounce"></i>
+                <div id="p-gold-name" class="text-3xl font-black text-yellow-400 mb-2 uppercase">ŞAMPİYON</div>
+                <div class="w-48 bg-yellow-500 h-24 rounded-t-3xl flex items-center justify-center text-5xl">🥇</div>
+            </div>
+        </div>
+        <button onclick="location.reload()" class="bg-white text-slate-900 font-black py-4 px-12 rounded-2xl text-2xl hover:bg-yellow-400 transition-all">YENİDEN YARIŞ</button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        let db, auth, currentUser, appId;
+        let isOffline = false;
+
+        try {
+            if (typeof __firebase_config !== 'undefined') {
+                const config = JSON.parse(__firebase_config);
+                const app = initializeApp(config);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                appId = typeof __app_id !== 'undefined' ? __app_id : '7b-matematik';
+                signInAnonymously(auth);
+                onAuthStateChanged(auth, u => {
+                    currentUser = u;
+                    document.getElementById('auth-status').innerText = u ? "ÇEVRİMİÇİ MOD" : "BAĞLANTI YOK";
+                });
+            } else { isOffline = true; }
+        } catch(e) { isOffline = true; }
+
+        window.gameState = {
+            active: false,
+            goal: 8, // 8 SORU YAPILDI
+            timer: 120,
+            p1: { name: "P1", score: 0, currentQ: null, locked: false, color: "text-red-500", hex: "#ef4444" },
+            p2: { name: "P2", score: 0, currentQ: null, locked: false, color: "text-blue-500", hex: "#3b82f6" },
+            mode: 'oran'
+        };
+
+        const questionsPool = {
+            oran: [
+                { q: "12 elmanın 18 elmaya oranı?", o: ["2/3", "3/2", "1/2", "4/3"], c: 0 },
+                { q: "5 kg 100 TL ise 1 kg?", o: ["20", "25", "10", "15"], c: 0 },
+                { q: "20 sayısının 50'ye oranı?", o: ["2/5", "1/2", "3/5", "4/5"], c: 0 },
+                { q: "1 saatin 20 dakikaya oranı?", o: ["3", "1/3", "2", "6"], c: 0 },
+                { q: "300 gr 30 TL ise kilosu?", o: ["100", "90", "120", "150"], c: 0 },
+                { q: "15 kız 10 erkek olan sınıfta kızların sınıfa oranı?", o: ["3/5", "2/5", "3/2", "2/3"], c: 0 },
+                { q: "400 metrenin 2 km'ye oranı?", o: ["1/5", "1/4", "1/2", "2/5"], c: 0 }
+            ],
+            orantı: [
+                { q: "x/4 = 10/2 ise x?", o: ["20", "10", "5", "40"], c: 0 },
+                { q: "2 işçi 6 günde yaparsa 4 işçi?", o: ["3", "12", "4", "2"], c: 0 },
+                { q: "3 kg 45 TL ise 5 kg?", o: ["75", "60", "90", "100"], c: 0 },
+                { q: "Doğru orantıda ne sabittir?", o: ["Bölüm", "Çarpım", "Fark", "Toplam"], c: 0 },
+                { q: "Ters orantıda ne sabittir?", o: ["Çarpım", "Bölüm", "Toplam", "Fark"], c: 0 },
+                { q: "100 km yolu 2 saatte giden 3 saatte?", o: ["150", "120", "200", "180"], c: 0 }
+            ]
+        };
+
+        const colors = [
+            { class: 'text-red-500', hex: '#ef4444' },
+            { class: 'text-blue-500', hex: '#3b82f6' },
+            { class: 'text-green-400', hex: '#4ade80' },
+            { class: 'text-yellow-400', hex: '#facc15' },
+            { class: 'text-purple-500', hex: '#a855f7' }
+        ];
+
+        window.initSetup = function() {
+            const render = (pid, key, iconId) => {
+                const cont = document.getElementById(pid);
+                colors.forEach(c => {
+                    const d = document.createElement('div');
+                    d.className = `w-8 h-8 rounded-full cursor-pointer border-2 border-transparent ${c.class.replace('text-', 'bg-')}`;
+                    d.onclick = () => {
+                        window.gameState[key].color = c.class;
+                        window.gameState[key].hex = c.hex;
+                        document.getElementById(iconId).className = `fas fa-car-side text-5xl ${c.class} ${key==='p2'?'transform scale-x-[-1]':''}`;
+                        Array.from(cont.children).forEach(ch => ch.classList.remove('border-white'));
+                        d.classList.add('border-white');
+                    };
+                    cont.appendChild(d);
+                });
+                cont.children[key==='p1'?0:1].click();
+            };
+            render('p1-color-picker', 'p1', 'p1-preview-icon');
+            render('p2-color-picker', 'p2', 'p2-preview-icon');
+        };
+
+        window.showModeSelection = () => {
+            window.gameState.p1.name = document.getElementById('p1-name-input').value || "P1";
+            window.gameState.p2.name = document.getElementById('p2-name-input').value || "P2";
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('mode-modal').classList.remove('hidden');
+        };
+
+        window.backToSetup = () => {
+            document.getElementById('mode-modal').classList.add('hidden');
+            document.getElementById('setup-screen').classList.remove('hidden');
+        };
+
+        window.openLeaderboard = async () => {
+            document.getElementById('leaderboard-modal').classList.remove('hidden');
+            const cont = document.getElementById('leaderboard-content');
+            if(isOffline) { cont.innerHTML = "Çevrimdışı modda kapalı."; return; }
+            try {
+                const snapshot = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'hall_of_fame'));
+                let data = [];
+                snapshot.forEach(d => data.push(d.data()));
+                data.sort((a,b) => b.score - a.score);
+                cont.innerHTML = data.slice(0, 7).map((s,i) => `
+                    <div class="flex justify-between p-3 bg-white/5 rounded-xl border border-white/10">
+                        <span class="font-bold">#${i+1} ${s.name}</span>
+                        <span class="text-yellow-400 font-black">${s.score} PUAN</span>
+                    </div>
+                `).join('') || "Henüz kayıt yok.";
+            } catch(e) { cont.innerHTML = "Hata oluştu."; }
+        };
+
+        window.closeLeaderboard = () => document.getElementById('leaderboard-modal').classList.add('hidden');
+
+        window.startGame = (m) => {
+            window.gameState.mode = m;
+            window.gameState.active = true;
+            document.getElementById('mode-modal').classList.add('hidden');
+            document.getElementById('game-area').classList.remove('hidden');
+            document.getElementById('p1-label-name').innerText = window.gameState.p1.name;
+            document.getElementById('p2-label-name').innerText = window.gameState.p2.name;
+            document.getElementById('car-p1').className = `absolute left-1/2 -translate-x-1/2 text-6xl car-move ${window.gameState.p1.color}`;
+            document.getElementById('car-p2').className = `absolute left-1/2 -translate-x-1/2 text-6xl car-move ${window.gameState.p2.color}`;
+            startTimer();
+            spawnQuestion(1);
+            spawnQuestion(2);
+        };
+
+        function startTimer() {
+            const itv = setInterval(() => {
+                if(!window.gameState.active) { clearInterval(itv); return; }
+                window.gameState.timer--;
+                const m = Math.floor(window.gameState.timer/60), s = window.gameState.timer%60;
+                document.getElementById('timer-display').innerText = `0${m}:${s<10?'0'+s:s}`;
+                if(window.gameState.timer<=0) endGame("Süre Bitti!");
+            }, 1000);
+        }
+
+        function spawnQuestion(pNum) {
+            const p = window.gameState[`p${pNum}`];
+            const pool = questionsPool[window.gameState.mode];
+            const q = pool[Math.floor(Math.random()*pool.length)];
+            p.currentQ = { ...q, options: [...q.o].sort(() => Math.random()-0.5) };
+            document.getElementById(`p${pNum}-question`).innerText = p.currentQ.q;
+            const optCont = document.getElementById(`p${pNum}-options`);
+            optCont.innerHTML = '';
+            p.currentQ.options.forEach(o => {
+                const b = document.createElement('button');
+                b.className = "bg-white/5 p-3 rounded-xl font-bold hover:bg-white/10 text-sm";
+                b.innerText = o;
+                b.onclick = () => {
+                    if(o === q.o[q.c]) {
+                        p.score++;
+                        document.getElementById(`p${pNum}-score-display`).innerText = p.score;
+                        popFeedback(pNum, true);
+                        const pct = (p.score / window.gameState.goal) * 100;
+                        document.getElementById(`car-p${pNum}`).style.bottom = `calc(20px + ${pct * 0.8}%)`;
+                        if(p.score >= window.gameState.goal) endGame(`${p.name} Kazandı!`, pNum);
+                        else spawnQuestion(pNum);
+                    } else {
+                        popFeedback(pNum, false);
+                        p.locked = true;
+                        optCont.style.opacity = "0.2";
+                        setTimeout(() => { p.locked = false; optCont.style.opacity = "1"; }, 1000);
+                    }
+                };
+                optCont.appendChild(b);
+            });
+        }
+
+        function popFeedback(n, ok) {
+            const el = document.getElementById(`p${n}-feedback`);
+            el.innerText = ok ? "✓" : "✗";
+            el.className = `absolute top-1/3 left-1/2 -translate-x-1/2 text-7xl font-black transition-opacity ${ok?'text-green-500':'text-red-500'}`;
+            el.style.opacity = "1";
+            if(ok) createExplosion(n);
+            setTimeout(() => el.style.opacity = "0", 500);
+        }
+
+        function createExplosion(n) {
+            const x = n === 1 ? '25%' : '75%';
+            for(let i=0; i<8; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle'; p.innerText = '⭐';
+                p.style.left = x; p.style.top = '70%';
+                p.style.setProperty('--tx', (Math.random()-0.5)*300 + 'px');
+                p.style.setProperty('--ty', (Math.random()-0.5)*300 + 'px');
+                document.body.appendChild(p);
+                setTimeout(() => p.remove(), 800);
+            }
+        }
+
+        async function endGame(reason, winNum) {
+            window.gameState.active = false;
+            document.getElementById('game-area').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.remove('hidden');
+            const winner = winNum === 1 ? window.gameState.p1 : window.gameState.p2;
+            if(winner) {
+                document.getElementById('winner-text').innerText = `${winner.name} PİSTİN KRALI!`;
+                document.getElementById('p-gold-name').innerText = winner.name;
+                if(!isOffline && currentUser) {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'hall_of_fame'), {
+                        name: winner.name, score: winner.score, ts: serverTimestamp()
+                    });
+                }
+            }
+        }
+
+        window.onload = window.initSetup;
+    </script>
+</body>
+</html>
